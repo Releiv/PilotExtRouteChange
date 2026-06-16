@@ -182,14 +182,13 @@ Ext.define('Store.my_routes_extension.view.NavigationContent', {
                 dataIndex: 'name'
             }],
             listeners: {
-                // При загрузке дерева - собираем все борты
+                // ПРИ ЗАГРУЗКЕ - собираем все борты
                 load: function() {
                     console.log('🌳 Дерево загружено');
                     me.updateAllVehicles(vehicleStore, module);
-                    // Обновляем выбранные после загрузки
                     setTimeout(function() {
                         me.updateSelected(vehicleStore, module);
-                    }, 100);
+                    }, 200);
                 },
                 // При раскрытии узла - обновляем список всех бортов
                 itemexpand: function(node) {
@@ -201,12 +200,10 @@ Ext.define('Store.my_routes_extension.view.NavigationContent', {
                 checkchange: function(node, checked) {
                     console.log('☑️ Изменение чекбокса:', node.get('name'), checked);
                     
-                    // Если у узла есть дети - проставляем/снимаем у всех дочерних
                     if (node.hasChildNodes()) {
                         me.setCheckedForAllChildren(node, checked);
                     }
                     
-                    // Обновляем список выбранных
                     me.updateSelected(vehicleStore, module);
                 },
                 // При изменении выделения
@@ -222,7 +219,7 @@ Ext.define('Store.my_routes_extension.view.NavigationContent', {
             me.updateAllVehicles(vehicleStore, module);
             setTimeout(function() {
                 me.updateSelected(vehicleStore, module);
-            }, 100);
+            }, 200);
         });
 
         me.items = [me.tree];
@@ -235,21 +232,23 @@ Ext.define('Store.my_routes_extension.view.NavigationContent', {
     updateAllVehicles: function(store, module) {
         var result = [];
         var root = store.getRootNode();
-        if (!root) return;
+        if (!root) {
+            console.warn('⚠️ Корень дерева не найден');
+            return;
+        }
+        
+        console.log('🔍 Начинаем сбор бортов из дерева...');
         
         function walk(node) {
             var children = node.childNodes || [];
             Ext.Array.forEach(children, function(child) {
                 var agentId = child.get('agentid');
                 var typeid = child.get('typeid');
-                // Борт: есть agentid И typeid НЕ равен 0
                 if (agentId && agentId > 0 && typeid !== 0) {
                     result.push({
                         id: agentId,
-                        name: child.get('name') || child.get('text') || 'Без имени',
+                        name: child.get('name') || 'Без имени',
                         bus_line: child.get('bus_line') || '',
-                        bus_line_desc: child.get('bus_line_desc') || '',
-                        group: child.get('group') || '',
                         record: child
                     });
                 }
@@ -262,6 +261,7 @@ Ext.define('Store.my_routes_extension.view.NavigationContent', {
         walk(root);
         module.allVehicles = result;
         console.log('✅ Найдено бортов в дереве:', module.allVehicles.length);
+        console.log('📋 Первые 3 борта:', module.allVehicles.slice(0, 3));
     },
 
     /**
@@ -279,7 +279,6 @@ Ext.define('Store.my_routes_extension.view.NavigationContent', {
                 var typeid = child.get('typeid');
                 var checked = child.get('checked');
                 
-                // Если это борт и он отмечен
                 if (agentId && agentId > 0 && typeid !== 0 && checked) {
                     ids.push(agentId);
                 }
@@ -294,7 +293,6 @@ Ext.define('Store.my_routes_extension.view.NavigationContent', {
         module.selectedVehicles = ids;
         module.fireEvent('vehicleselected', ids);
         
-        // Обновляем заголовок
         var tree = this.tree;
         if (tree) {
             if (ids.length > 0) {
@@ -426,6 +424,7 @@ Ext.define('Store.my_routes_extension.view.MainPanel', {
         var store = me.routeGridStore;
         
         console.log('📌 onVehiclesSelected вызван, ID:', selectedIds ? selectedIds.length : 0);
+        console.log('📋 Всего бортов в allVehicles:', module.allVehicles ? module.allVehicles.length : 0);
         
         if (selectedIds && selectedIds.length > 0) {
             var vehicles = module.allVehicles.filter(function(v) {
