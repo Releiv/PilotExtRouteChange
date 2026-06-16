@@ -196,6 +196,25 @@ Ext.define('Store.my_routes_extension.view.NavigationContent', {
                     me.updateAllVehicles(vehicleStore, module);
                     me.updateSelected(vehicleStore, module);
                 },
+                // ⭐ НОВЫЙ ОБРАБОТЧИК: клик по строке дерева
+                itemclick: function(view, record, item, index, e) {
+                    console.log('🖱️ Клик по строке:', record.get('name'));
+                    
+                    // Если это группа (есть дочерние элементы)
+                    if (record.hasChildNodes()) {
+                        var isChecked = record.get('checked');
+                        var newChecked = !isChecked;
+                        
+                        console.log('📂 Группа "' + record.get('name') + '", устанавливаем чекбокс в:', newChecked);
+                        
+                        // Проставляем чекбокс группе и всем дочерним элементам
+                        record.set('checked', newChecked);
+                        me.setCheckedForAllChildren(record, newChecked);
+                        
+                        // Обновляем список выбранных
+                        me.updateSelected(vehicleStore, module);
+                    }
+                },
                 // ПРИ ИЗМЕНЕНИИ ЧЕКБОКСА - ОСНОВНАЯ ЛОГИКА
                 checkchange: function(node, checked) {
                     console.log('☑️ Изменение чекбокса:', node.get('name'), checked);
