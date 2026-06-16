@@ -182,7 +182,6 @@ Ext.define('Store.my_routes_extension.view.NavigationContent', {
                 dataIndex: 'name'
             }],
             listeners: {
-                // ПРИ ЗАГРУЗКЕ - собираем все борты
                 load: function() {
                     console.log('🌳 Дерево загружено');
                     me.updateAllVehicles(vehicleStore, module);
@@ -190,17 +189,31 @@ Ext.define('Store.my_routes_extension.view.NavigationContent', {
                         me.updateSelected(vehicleStore, module);
                     }, 200);
                 },
-                // При раскрытии узла - обновляем список всех бортов
                 itemexpand: function(node) {
                     console.log('📂 Раскрыт узел:', node.get('name'));
                     me.updateAllVehicles(vehicleStore, module);
-                    me.updateSelected(vehicleStore, module);
+                    // Не обновляем selection при раскрытии, чтобы не сбрасывать выделение
                 },
-                // ⭐ НОВЫЙ ОБРАБОТЧИК: клик по строке дерева
+                // ⭐ КЛИК ПО СТРОКЕ ДЕРЕВА - ТОЛЬКО ДЛЯ ГРУПП
                 itemclick: function(view, record, item, index, e) {
+                    // Игнорируем клики по чекбоксам (их обрабатывает checkchange)
+                    if (e && e.target && e.target.type === 'checkbox') {
+                        console.log('🔄 Клик по чекбоксу, пропускаем itemclick');
+                        return;
+                    }
+                    
+                    // Проверяем, что клик был по тексту или иконке, а не по чекбоксу
+                    var target = e ? e.target : null;
+                    if (target && target.className && target.className.indexOf && 
+                        (target.className.indexOf('x-tree-node-checkbox') !== -1 ||
+                         target.className.indexOf('x-tree-checkbox') !== -1)) {
+                        console.log('🔄 Клик по области чекбокса, пропускаем itemclick');
+                        return;
+                    }
+                    
                     console.log('🖱️ Клик по строке:', record.get('name'));
                     
-                    // Если это группа (есть дочерние элементы)
+                    // Если это группа (есть дочерние элементы) - переключаем все
                     if (record.hasChildNodes()) {
                         var isChecked = record.get('checked');
                         var newChecked = !isChecked;
@@ -215,7 +228,7 @@ Ext.define('Store.my_routes_extension.view.NavigationContent', {
                         me.updateSelected(vehicleStore, module);
                     }
                 },
-                // ПРИ ИЗМЕНЕНИИ ЧЕКБОКСА - ОСНОВНАЯ ЛОГИКА
+                // ИЗМЕНЕНИЕ ЧЕКБОКСА
                 checkchange: function(node, checked) {
                     console.log('☑️ Изменение чекбокса:', node.get('name'), checked);
                     
@@ -224,15 +237,10 @@ Ext.define('Store.my_routes_extension.view.NavigationContent', {
                     }
                     
                     me.updateSelected(vehicleStore, module);
-                },
-                // При изменении выделения
-                selectionchange: function() {
-                    me.updateSelected(vehicleStore, module);
                 }
             }
         });
 
-        // Подписываемся на событие загрузки данных в store
         vehicleStore.on('load', function() {
             console.log('🌳 Store загружен');
             me.updateAllVehicles(vehicleStore, module);
@@ -245,9 +253,6 @@ Ext.define('Store.my_routes_extension.view.NavigationContent', {
         me.callParent(arguments);
     },
 
-    /**
-     * Обновляет список всех бортов в модуле
-     */
     updateAllVehicles: function(store, module) {
         var result = [];
         var root = store.getRootNode();
@@ -255,8 +260,6 @@ Ext.define('Store.my_routes_extension.view.NavigationContent', {
             console.warn('⚠️ Корень дерева не найден');
             return;
         }
-        
-        console.log('🔍 Начинаем сбор бортов из дерева...');
         
         function walk(node) {
             var children = node.childNodes || [];
@@ -280,12 +283,8 @@ Ext.define('Store.my_routes_extension.view.NavigationContent', {
         walk(root);
         module.allVehicles = result;
         console.log('✅ Найдено бортов в дереве:', module.allVehicles.length);
-        console.log('📋 Первые 3 борта:', module.allVehicles.slice(0, 3));
     },
 
-    /**
-     * Обновляет список выбранных бортов
-     */
     updateSelected: function(store, module) {
         var ids = [];
         var root = store.getRootNode();
@@ -324,9 +323,6 @@ Ext.define('Store.my_routes_extension.view.NavigationContent', {
         console.log('📌 Выбрано бортов:', ids.length);
     },
 
-    /**
-     * Рекурсивно проставляет чекбоксы у всех дочерних узлов
-     */
     setCheckedForAllChildren: function(node, checked) {
         var children = node.childNodes || [];
         Ext.Array.forEach(children, function(child) {
@@ -384,8 +380,10 @@ Ext.define('Store.my_routes_extension.view.MainPanel', {
             listeners: {
                 selectionchange: function (selModel, selected) {
                     var btn = this.down('#assign_btn');
+                    var hasVehicles = module.selectedVehicles && module.selectedVehicles.length > 0;
+                    
                     if (btn) {
-                        btn.setDisabled(selected.length === 0);
+                        btn.setDisabled(!(hasVehicles && selected.length > 0));
                     }
                 },
                 itemdblclick: function (grid, record) {
@@ -443,7 +441,14 @@ Ext.define('Store.my_routes_extension.view.MainPanel', {
         var store = me.routeGridStore;
         
         console.log('📌 onVehiclesSelected вызван, ID:', selectedIds ? selectedIds.length : 0);
-        console.log('📋 Всего бортов в allVehicles:', module.allVehicles ? module.allVehicles.length : 0);
+        
+        // ⭐ ОБНОВЛЯЕМ КНОПКУ при изменении выбора бортов
+        var btn = me.grid.down('#assign_btn');
+        var selectedRoute = me.grid.getSelection();
+        if (btn) {
+            var hasVehicles = selectedIds && selectedIds.length > 0;
+            btn.setDisabled(!(hasVehicles && selectedRoute && selectedRoute.length > 0));
+        }
         
         if (selectedIds && selectedIds.length > 0) {
             var vehicles = module.allVehicles.filter(function(v) {
