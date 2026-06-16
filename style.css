@@ -1,0 +1,14 @@
+/* Стили для расширения "Мои рейсы" */
+.my-routes-extension-btn {
+    background: #2563eb !important;
+    border-color: #1d4ed8 !important;
+}
+
+.my-routes-extension-btn .x-btn-inner,
+.my-routes-extension-btn .x-btn-icon-el {
+    color: #ffffff !important;
+}
+
+.my-routes-extension-btn:hover {
+    background: #1d4ed8 !important;
+}
