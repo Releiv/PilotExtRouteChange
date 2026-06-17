@@ -173,13 +173,21 @@ Ext.define('Store.my_routes_extension.view.NavigationContent', {
                 mode: 'MULTI',
                 allowDeselect: true,
                 ignoreSelection: false,
-                showHeaderCheckbox: false
+                showHeaderCheckbox: false,
+                checkOnly: false,
+                injectCheckbox: false
             },
             columns: [{
                 xtype: 'treecolumn',
                 text: 'Борты',
                 flex: 1,
-                dataIndex: 'name'
+                dataIndex: 'name',
+                renderer: function(value, metaData, record) {
+                    var indent = (record.getDepth() - 1) * 20;
+                    return '<span style="padding-left: ' + indent + 'px;">' + 
+                           Ext.String.htmlEncode(value) + 
+                           '</span>';
+                }
             }],
             listeners: {
                 load: function() {
@@ -192,50 +200,35 @@ Ext.define('Store.my_routes_extension.view.NavigationContent', {
                 itemexpand: function(node) {
                     console.log('📂 Раскрыт узел:', node.get('name'));
                     me.updateAllVehicles(vehicleStore, module);
-                    // Не обновляем selection при раскрытии, чтобы не сбрасывать выделение
                 },
-                // ⭐ КЛИК ПО СТРОКЕ ДЕРЕВА - ТОЛЬКО ДЛЯ ГРУПП
+                // ⭐ КЛИК ПО СТРОКЕ ДЕРЕВА - ДЛЯ ГРУПП
                 itemclick: function(view, record, item, index, e) {
                     // Игнорируем клики по чекбоксам (их обрабатывает checkchange)
                     if (e && e.target && e.target.type === 'checkbox') {
-                        console.log('🔄 Клик по чекбоксу, пропускаем itemclick');
                         return;
                     }
                     
-                    // Проверяем, что клик был по тексту или иконке, а не по чекбоксу
                     var target = e ? e.target : null;
                     if (target && target.className && target.className.indexOf && 
                         (target.className.indexOf('x-tree-node-checkbox') !== -1 ||
-                         target.className.indexOf('x-tree-checkbox') !== -1)) {
-                        console.log('🔄 Клик по области чекбокса, пропускаем itemclick');
+                         target.className.indexOf('x-tree-checkbox') !== -1 ||
+                         target.className.indexOf('x-grid-checkcolumn') !== -1)) {
                         return;
                     }
                     
-                    console.log('🖱️ Клик по строке:', record.get('name'));
-                    
-                    // Если это группа (есть дочерние элементы) - переключаем все
                     if (record.hasChildNodes()) {
                         var isChecked = record.get('checked');
                         var newChecked = !isChecked;
                         
-                        console.log('📂 Группа "' + record.get('name') + '", устанавливаем чекбокс в:', newChecked);
-                        
-                        // Проставляем чекбокс группе и всем дочерним элементам
                         record.set('checked', newChecked);
                         me.setCheckedForAllChildren(record, newChecked);
-                        
-                        // Обновляем список выбранных
                         me.updateSelected(vehicleStore, module);
                     }
                 },
-                // ИЗМЕНЕНИЕ ЧЕКБОКСА
                 checkchange: function(node, checked) {
-                    console.log('☑️ Изменение чекбокса:', node.get('name'), checked);
-                    
                     if (node.hasChildNodes()) {
                         me.setCheckedForAllChildren(node, checked);
                     }
-                    
                     me.updateSelected(vehicleStore, module);
                 }
             }
@@ -442,7 +435,6 @@ Ext.define('Store.my_routes_extension.view.MainPanel', {
         
         console.log('📌 onVehiclesSelected вызван, ID:', selectedIds ? selectedIds.length : 0);
         
-        // ⭐ ОБНОВЛЯЕМ КНОПКУ при изменении выбора бортов
         var btn = me.grid.down('#assign_btn');
         var selectedRoute = me.grid.getSelection();
         if (btn) {
