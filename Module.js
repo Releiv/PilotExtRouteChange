@@ -168,26 +168,14 @@ Ext.define('Store.my_routes_extension.view.NavigationContent', {
             rootVisible: false,
             useArrows: true,
             hideHeaders: true,
-            selModel: {
-                type: 'checkboxmodel',
-                mode: 'MULTI',
-                allowDeselect: true,
-                ignoreSelection: false,
-                showHeaderCheckbox: false,
-                checkOnly: false,
-                injectCheckbox: false
-            },
+            selType: 'treemodel',
             columns: [{
                 xtype: 'treecolumn',
                 text: 'Борты',
                 flex: 1,
                 dataIndex: 'name',
-                renderer: function(value, metaData, record) {
-                    var indent = (record.getDepth() - 1) * 20;
-                    return '<span style="padding-left: ' + indent + 'px;">' + 
-                           Ext.String.htmlEncode(value) + 
-                           '</span>';
-                }
+                checked: true,
+                checkable: true
             }],
             listeners: {
                 load: function() {
@@ -201,21 +189,14 @@ Ext.define('Store.my_routes_extension.view.NavigationContent', {
                     console.log('📂 Раскрыт узел:', node.get('name'));
                     me.updateAllVehicles(vehicleStore, module);
                 },
-                // ⭐ КЛИК ПО СТРОКЕ ДЕРЕВА - ДЛЯ ГРУПП
                 itemclick: function(view, record, item, index, e) {
-                    // Игнорируем клики по чекбоксам (их обрабатывает checkchange)
-                    if (e && e.target && e.target.type === 'checkbox') {
-                        return;
-                    }
-                    
                     var target = e ? e.target : null;
                     if (target && target.className && target.className.indexOf && 
-                        (target.className.indexOf('x-tree-node-checkbox') !== -1 ||
-                         target.className.indexOf('x-tree-checkbox') !== -1 ||
-                         target.className.indexOf('x-grid-checkcolumn') !== -1)) {
+                        target.className.indexOf('x-tree-checkbox') !== -1) {
                         return;
                     }
                     
+                    // Если это группа - переключаем все дочерние элементы
                     if (record.hasChildNodes()) {
                         var isChecked = record.get('checked');
                         var newChecked = !isChecked;
